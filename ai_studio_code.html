@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="zh-TW" class="scroll-smooth antialiased">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NOCTURNE | 複合式餐酒館</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Iconify -->
+    <script src="https://code.iconify.design/iconify-icon/1.0.7/iconify-icon.min.js"></script>
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;700&family=Manrope:wght@300;400;600&display=swap" rel="stylesheet">
+
+    <!-- Tailwind Configuration -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        serif: ['Cinzel', 'serif'],
+                        sans:['Manrope', 'sans-serif'],
+                    },
+                    colors: {
+                        nocturne: {
+                            bg: '#050505',
+                            gold: '#D4AF37',
+                            rust: '#8B3A3A',
+                            surface: 'rgba(255, 255, 255, 0.03)',
+                        }
+                    },
+                    backgroundImage: {
+                        'glass-gradient': 'linear-gradient(145deg, rgba(255,255,255,0.05) 0%, rgba(255,255,255,0.01) 100%)',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Base & Reset */
+        body { background-color: #050505; color: #f3f4f6; overflow-x: hidden; cursor: none; }
+        ::selection { background-color: #D4AF37; color: #050505; }
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #050505; }
+        ::-webkit-scrollbar-thumb { background: #333; border-radius: 10px; }
+
+        /* Global Noise Texture */
+        .noise-overlay {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            pointer-events: none; z-index: 9999; opacity: 0.04; mix-blend-mode: overlay;
+        }
+
+        /* Custom Cursor */
+        .cursor-dot {
+            position: fixed; top: 0; left: 0; width: 10px; height: 10px;
+            background-color: #D4AF37; border-radius: 50%;
+            transform: translate(-50%, -50%); pointer-events: none; z-index: 10000;
+            mix-blend-mode: difference; transition: width 0.3s, height 0.3s, background-color 0.3s;
+        }
+        .cursor-ring {
+            position: fixed; top: 0; left: 0; width: 40px; height: 40px;
+            border: 1px solid rgba(212, 175, 55, 0.5); border-radius: 50%;
+            transform: translate(-50%, -50%); pointer-events: none; z-index: 9999;
+            transition: width 0.3s, height 0.3s, border-color 0.3s; ease-out;
+        }
+        body:hover .cursor-dot { opacity: 1; }
+        
+        .hover-target:hover ~ .cursor-dot, .hover-target:hover ~ .cursor-ring {
+            width: 80px; height: 80px; background-color: white; mix-blend-mode: difference;
+        }
+
+        /* Vertical Reference Lines */
+        .ref-lines {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 0;
+            display: flex; justify-content: space-between; padding: 0 5vw;
+        }
+        .ref-line { width: 1px; height: 100%; background: rgba(255,255,255,0.03); }
+
+        /* Typography Animation Utilities */
+        .char { display: inline-block; opacity: 0; transform: translateY(100%); }
+
+        /* 4-Column Clip Art */
+        .clip-col-1 { clip-path: inset(0 75% 0 0); }
+        .clip-col-2 { clip-path: inset(0 50% 0 25%); }
+        .clip-col-3 { clip-path: inset(0 25% 0 50%); }
+        .clip-col-4 { clip-path: inset(0 0 0 75%); }
+
+        /* WebGL Canvas */
+        #webgl-canvas {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            z-index: -1; opacity: 0.6; pointer-events: none;
+        }
+
+        /* Glassmorphism */
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.02);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 1.5rem;
+        }
+    </style>
+</head>
+<body class="font-sans antialiased selection:bg-nocturne-gold selection:text-black">
+
+    <!-- Global Noise Filter -->
+    <svg class="hidden">
+        <filter id="noiseFilter">
+            <feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="4" stitchTiles="stitch"/>
+        </filter>
+    </svg>
+    <div class="noise-overlay" style="background: url('data:image/svg+xml,%3Csvg viewBox=%220 0 200 200%22 xmlns=%22http://www.w3.org/2000/svg%22%3E%3Cfilter id=%22noiseFilter%22%3E%3CfeTurbulence type=%22fractalNoise%22 baseFrequency=%220.85%22 numOctaves=%223%22 stitchTiles=%22stitch%22/%3E%3C/filter%3E%3Crect width=%22100%25%22 height=%22100%25%22 filter=%22url(%23noiseFilter)%22/%3E%3C/svg%3E');"></div>
+
+    <!-- Custom Cursor -->
+    <div class="cursor-dot"></div>
+    <div class="cursor-ring"></div>
+
+    <!-- WebGL Fluid Background -->
+    <canvas id="webgl-canvas"></canvas>
+
+    <!-- Vertical Reference Lines -->
+    <div class="ref-lines">
+        <div class="ref-line"></div>
+        <div class="ref-line"></div>
+        <div class="ref-line"></div>
+        <div class="ref-line"></div>
+    </div>
+
+    <!-- Navigation -->
+    <nav class="fixed top-0 left-0 w-full z-50 flex justify-between items-center px-8 md:px-16 py-6 mix-blend-difference text-white">
+        <div class="font-serif text-2xl font-bold tracking-widest cursor-pointer hover-target">NOCTURNE</div>
+        <div class="flex gap-8 text-sm font-light tracking-widest uppercase">
+            <a href="#concept" class="hover-target relative group overflow-hidden">
+                <span class="block transition-transform duration-500 group-hover:-translate-y-full">Concept</span>
+                <span class="block absolute top-0 left-0 transition-transform duration-500 translate-y-full group-hover:translate-y-0 text-nocturne-gold">Concept</span>
+            </a>
+            <a href="#menu" class="hover-target relative group overflow-hidden">
+                <span class="block transition-transform duration-500 group-hover:-translate-y-full">Menu</span>
+                <span class="block absolute top-0 left-0 transition-transform duration-500 translate-y-full group-hover:translate-y-0 text-nocturne-gold">Menu</span>
+            </a>
+            <a href="#reserve" class="hover-target relative group overflow-hidden">
+                <span class="block transition-transform duration-500 group-hover:-translate-y-full">Reserve</span>
+                <span class="block absolute top-0 left-0 transition-transform duration-500 translate-y-full group-hover:translate-y-0 text-nocturne-gold">Reserve</span>
+            </a>
+        </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <section class="relative h-screen w-full flex items-center justify-center overflow-hidden z-10">
+        <div class="absolute inset-0 z-0">
+            <img src="https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?q=80&w=2070&auto=format&fit=crop" alt="Hero Background" class="w-full h-full object-cover opacity-30 transform scale-105" id="hero-img">
+            <div class="absolute inset-0 bg-gradient-to-b from-transparent via-nocturne-bg/50 to-nocturne-bg"></div>
+        </div>
+        
+        <div class="relative z-10 flex flex-col items-center text-center">
+            <p class="text-nocturne-gold tracking-[0.3em] text-xs md:text-sm uppercase mb-4 animate-fade-in subtitle-reveal">Where culinary art meets midnight alchemy</p>
+            <h1 class="font-serif text-6xl md:text-8xl lg:text-[10rem] font-bold leading-none tracking-tighter title-reveal uppercase mix-blend-lighten">
+                Nocturne
+            </h1>
+            <p class="mt-6 text-gray-400 font-light max-w-lg text-sm md:text-base tracking-wide desc-reveal">
+                沉浸於夜的深處，品味米其林級感官饗宴與客製微醺煉金術。<br>每一夜，都是不可複製的藝術。
+            </p>
+            
+            <button class="mt-12 px-8 py-4 border border-nocturne-gold/50 rounded-full text-nocturne-gold uppercase tracking-widest text-xs hover:bg-nocturne-gold hover:text-black transition-all duration-500 hover-target magnetic-btn">
+                Reserve Your Night
+            </button>
+        </div>
+
+        <div class="absolute bottom-10 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 opacity-50 scroll-indicator">
+            <span class="text-[10px] tracking-widest uppercase writing-vertical">Scroll</span>
+            <div class="w-[1px] h-12 bg-gradient-to-b from-white to-transparent"></div>
+        </div>
+    </section>
+
+    <!-- 4-Column Clip Transition Section (WebGL Visualist Signature) -->
+    <section class="relative h-[150vh] w-full bg-nocturne-bg" id="concept">
+        <!-- Sticky Container -->
+        <div class="sticky top-0 h-screen w-full overflow-hidden flex items-center justify-center">
+            <!-- Background Elements -->
+            <div class="absolute inset-0 flex items-center justify-center z-0 opacity-20">
+                <h2 class="font-serif text-[15vw] text-white whitespace-nowrap">SENSORY</h2>
+            </div>
+
+            <!-- The 4 Columns Image Stagger -->
+            <div class="relative w-[90vw] md:w-[70vw] h-[70vh] z-10 clip-wrapper">
+                <!-- Col 1 -->
+                <div class="absolute inset-0 clip-col-1 clip-image-container overflow-hidden rounded-2xl">
+                    <img src="https://images.unsplash.com/photo-1555396273-367ea4eb4db5?q=80&w=1974&auto=format&fit=crop" class="w-full h-full object-cover origin-center clip-image" alt="Ambiance 1">
+                </div>
+                <!-- Col 2 -->
+                <div class="absolute inset-0 clip-col-2 clip-image-container overflow-hidden rounded-2xl">
+                    <img src="https://images.unsplash.com/photo-1555396273-367ea4eb4db5?q=80&w=1974&auto=format&fit=crop" class="w-full h-full object-cover origin-center clip-image" alt="Ambiance 2">
+                </div>
+                <!-- Col 3 -->
+                <div class="absolute inset-0 clip-col-3 clip-image-container overflow-hidden rounded-2xl">
+                    <img src="https://images.unsplash.com/photo-1555396273-367ea4eb4db5?q=80&w=1974&auto=format&fit=crop" class="w-full h-full object-cover origin-center clip-image" alt="Ambiance 3">
+                </div>
+                <!-- Col 4 -->
+                <div class="absolute inset-0 clip-col-4 clip-image-container overflow-hidden rounded-2xl">
+                    <img src="https://images.unsplash.com/photo-1555396273-367ea4eb4db5?q=80&w=1974&auto=format&fit=crop" class="w-full h-full object-cover origin-center clip-image" alt="Ambiance 4">
+                </div>
+                
+                <!-- Overlay Text inside the Clip Art -->
+                <div class="absolute inset-0 flex flex-col justify-end p-8 md:p-12 z-20 pointer-events-none">
+                    <span class="text-nocturne-gold text-sm tracking-widest mb-2 block">01 / 03</span>
+                    <h3 class="font-serif text-4xl md:text-5xl text-white">Immersive Ambiance</h3>
+                    <p class="font-light text-gray-300 mt-4 max-w-md">The space breathes with you. A liquid orchestration of light, sound, and shadow crafted for the nocturnal soul.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Core Values Section -->
+    <section class="relative py-32 w-full z-10 px-6 md:px-20">
+        <div class="max-w-7xl mx-auto">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-16 md:gap-32 items-center">
+                <!-- Text Content -->
+                <div class="space-y-16">
+                    <div class="value-item group">
+                        <span class="text-nocturne-gold/50 text-xs tracking-widest uppercase mb-4 block">02 / 03</span>
+                        <h3 class="font-serif text-3xl md:text-5xl text-white mb-6 group-hover:text-nocturne-gold transition-colors duration-500">Sensory Gastronomy</h3>
+                        <p class="text-gray-400 font-light leading-relaxed">融合米其林級現代技法與在地風土食材。每一道菜品皆是突破視覺與味蕾邊界的藝術品，讓每一口的品味成為一場未知的探索。</p>
+                    </div>
+                    
+                    <div class="value-item group">
+                        <span class="text-nocturne-gold/50 text-xs tracking-widest uppercase mb-4 block">03 / 03</span>
+                        <h3 class="font-serif text-3xl md:text-5xl text-white mb-6 group-hover:text-nocturne-gold transition-colors duration-500">Liquid Alchemy</h3>
+                        <p class="text-gray-400 font-light leading-relaxed">不只是調酒，而是液態的煉金術。根據您的情緒、天氣與心境，為您量身打造專屬的微醺配方，點亮都會的深夜。</p>
+                    </div>
+                </div>
+
+                <!-- Parallax Image Stack -->
+                <div class="relative h-[600px] w-full flex items-center justify-center">
+                    <div class="absolute w-2/3 h-[400px] right-0 top-0 glass-panel overflow-hidden parallax-img-1">
+                        <img src="https://images.unsplash.com/photo-1544148103-0773bf10d330?q=80&w=2070&auto=format&fit=crop" class="w-full h-full object-cover scale-110" alt="Gastronomy">
+                    </div>
+                    <div class="absolute w-2/3 h-[450px] left-0 bottom-0 glass-panel overflow-hidden parallax-img-2 z-10 shadow-2xl shadow-black/50">
+                        <img src="https://images.unsplash.com/photo-1551538827-9c037cb4f32a?q=80&w=1965&auto=format&fit=crop" class="w-full h-full object-cover scale-110" alt="Mixology">
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Infinite Marquee / Sonar Highlight -->
+    <section class="relative py-20 w-full overflow-hidden bg-nocturne-gold text-black z-10 flex flex-col justify-center">
+        <div class="marquee-wrapper flex whitespace-nowrap overflow-hidden py-4 hover-target">
+            <div class="marquee-content flex items-center gap-8 font-serif text-6xl md:text-8xl font-bold uppercase tracking-tighter">
+                <span>Midnight Alchemy</span><iconify-icon icon="ph:star-four-fill" class="text-3xl"></iconify-icon>
+                <span>Sensory Gastronomy</span><iconify-icon icon="ph:star-four-fill" class="text-3xl"></iconify-icon>
+                <span>Liquid Emotion</span><iconify-icon icon="ph:star-four-fill" class="text-3xl"></iconify-icon>
+                <span>Midnight Alchemy</span><iconify-icon icon="ph:star-four-fill" class="text-3xl"></iconify-icon>
+                <span>Sensory Gastronomy</span><iconify-icon icon="ph:star-four-fill" class="text-3xl"></iconify-icon>
+                <span>Liquid Emotion</span><iconify-icon icon="ph:star-four-fill" class="text-3xl"></iconify-icon>
+            </div>
+        </div>
+    </section>
+
+    <!-- Global Partners / Brand Trust -->
+    <section class="relative py-32 w-full z-10 px-6 border-t border-white/10 glass-gradient">
+        <div class="max-w-6xl mx-auto flex flex-col items-center">
+            <p class="text-xs text-gray-500 uppercase tracking-[0.3em] mb-12">In Collaboration With</p>
+            <div class="flex flex-wrap justify-center gap-12 md:gap-24 opacity-60 grayscale hover:grayscale-0 transition-all duration-500">
+                <iconify-icon icon="simple-icons:michelin" class="text-4xl md:text-6xl text-white hover:text-nocturne-gold transition-colors duration-300"></iconify-icon>
+                <iconify-icon icon="simple-icons:moethennessy" class="text-4xl md:text-6xl text-white hover:text-nocturne-gold transition-colors duration-300"></iconify-icon>
+                <iconify-icon icon="simple-icons:fourseasons" class="text-4xl md:text-6xl text-white hover:text-nocturne-gold transition-colors duration-300"></iconify-icon>
+                <iconify-icon icon="simple-icons:nespresso" class="text-4xl md:text-6xl text-white hover:text-nocturne-gold transition-colors duration-300"></iconify-icon>
+                <iconify-icon icon="simple-icons:resy" class="text-4xl md:text-6xl text-white hover:text-nocturne-gold transition-colors duration-300"></iconify-icon>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer / CTA -->
+    <footer class="relative h-[80vh] w-full flex items-center justify-center z-10 overflow-hidden" id="reserve">
+        <div class="absolute inset-0 z-0">
+            <img src="https://images.unsplash.com/photo-1574096079513-a8225ba06814?q=80&w=2070&auto=format&fit=crop" alt="Footer Bg" class="w-full h-full object-cover opacity-20">
+            <div class="absolute inset-0 bg-gradient-to-t from-nocturne-bg via-nocturne-bg/80 to-transparent"></div>
+        </div>
+        
+        <div class="relative z-10 text-center flex flex-col items-center">
+            <iconify-icon icon="ph:martini" class="text-4xl text-nocturne-gold mb-6"></iconify-icon>
+            <h2 class="font-serif text-5xl md:text-8xl text-white mb-8 uppercase hover-target">Reserve Your Night</h2>
+            <p class="text-gray-400 font-light mb-12 tracking-wide max-w-sm">The night is young, and the spirits are waiting. Secure your sensory journey.</p>
+            
+            <a href="#" class="group relative px-10 py-5 rounded-full border border-white/20 glass-panel overflow-hidden hover-target magnetic-btn inline-block">
+                <span class="relative z-10 text-white tracking-widest uppercase text-sm font-semibold group-hover:text-black transition-colors duration-500">Book A Table</span>
+                <div class="absolute inset-0 bg-nocturne-gold transform scale-y-0 origin-bottom group-hover:scale-y-100 transition-transform duration-500 ease-in-out z-0"></div>
+            </a>
+        </div>
+
+        <div class="absolute bottom-8 w-full px-8 flex justify-between items-center text-[10px] text-gray-500 uppercase tracking-widest font-light">
+            <span>© 2026 NOCTURNE BISTRO</span>
+            <div class="flex gap-4">
+                <a href="#" class="hover:text-nocturne-gold">Instagram</a>
+                <a href="#" class="hover:text-nocturne-gold">Facebook</a>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Scripts -->
+    <!-- GSAP Core & ScrollTrigger -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/ScrollTrigger.min.js"></script>
+    <!-- Three.js for Liquid Background -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    
+    <!-- App Logic -->
+    <script>
+        gsap.registerPlugin(ScrollTrigger);
+
+        // --- Custom Cursor Logic (with Magnetic Buttons) ---
+        const cursorDot = document.querySelector('.cursor-dot');
+        const cursorRing = document.querySelector('.cursor-ring');
+        let mouseX = window.innerWidth / 2, mouseY = window.innerHeight / 2;
+        let ringX = mouseX, ringY = mouseY;
+
+        window.addEventListener('mousemove', (e) => {
+            mouseX = e.clientX;
+            mouseY = e.clientY;
+            
+            // Immediate dot follow
+            cursorDot.style.left = mouseX + 'px';
+            cursorDot.style.top = mouseY + 'px';
+        });
+
+        // Smooth ring follow loop
+        const animateCursor = () => {
+            ringX += (mouseX - ringX) * 0.15;
+            ringY += (mouseY - ringY) * 0.15;
+            cursorRing.style.left = ringX + 'px';
+            cursorRing.style.top = ringY + 'px';
+            requestAnimationFrame(animateCursor);
+        };
+        animateCursor();
+
+        // Magnetic Button Effect
+        const magneticBtns = document.querySelectorAll('.magnetic-btn');
+        magneticBtns.forEach(btn => {
+            btn.addEventListener('mousemove', (e) => {
+                const rect = btn.getBoundingClientRect();
+                const x = e.clientX - rect.left - rect.width / 2;
+                const y = e.clientY - rect.top - rect.height / 2;
+                gsap.to(btn, { x: x * 0.4, y: y * 0.4, duration: 0.5, ease: 'power2.out' });
+            });
+            btn.addEventListener('mouseleave', () => {
+                gsap.to(btn, { x: 0, y: 0, duration: 0.7, ease: 'elastic.out(1, 0.3)' });
+            });
+        });
+
+        // --- Three.js Liquid WebGL Background ---
+        const initWebGL = () => {
+            const canvas = document.getElementById('webgl-canvas');
+            const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: false });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+            const scene = new THREE.Scene();
+            const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+
+            const geometry = new THREE.PlaneGeometry(2, 2);
+
+            // Custom GLSL Shader for Liquid Interaction
+            const vertexShader = `
+                varying vec2 vUv;
+                void main() {
+                    vUv = uv;
+                    gl_Position = vec4(position, 1.0);
+                }
+            `;
+
+            const fragmentShader = `
+                uniform float u_time;
+                uniform vec2 u_resolution;
+                uniform vec2 u_mouse;
+                varying vec2 vUv;
+
+                // Simplex noise pseudo-implementation for fluid dynamics
+                vec3 mod289(vec3 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
+                vec2 mod289(vec2 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
+                vec3 permute(vec3 x) { return mod289(((x*34.0)+1.0)*x); }
+
+                float snoise(vec2 v) {
+                    const vec4 C = vec4(0.211324865405187,  0.366025403784439, -0.577350269189626, 0.024390243902439);
+                    vec2 i  = floor(v + dot(v, C.yy) );
+                    vec2 x0 = v -   i + dot(i, C.xx);
+                    vec2 i1;
+                    i1 = (x0.x > x0.y) ? vec2(1.0, 0.0) : vec2(0.0, 1.0);
+                    vec4 x12 = x0.xyxy + C.xxzz;
+                    x12.xy -= i1;
+                    i = mod289(i);
+                    vec3 p = permute( permute( i.y + vec3(0.0, i1.y, 1.0 )) + i.x + vec3(0.0, i1.x, 1.0 ));
+                    vec3 m = max(0.5 - vec3(dot(x0,x0), dot(x12.xy,x12.xy), dot(x12.zw,x12.zw)), 0.0);
+                    m = m*m; m = m*m;
+                    vec3 x = 2.0 * fract(p * C.www) - 1.0;
+                    vec3 h = abs(x) - 0.5;
+                    vec3 ox = floor(x + 0.5);
+                    vec3 a0 = x - ox;
+                    m *= 1.79284291400159 - 0.85373472095314 * ( a0*a0 + h*h );
+                    vec3 g;
+                    g.x  = a0.x  * x0.x  + h.x  * x0.y;
+                    g.yz = a0.yz * x12.xz + h.yz * x12.yw;
+                    return 130.0 * dot(m, g);
+                }
+
+                void main() {
+                    vec2 st = gl_FragCoord.xy / u_resolution.xy;
+                    st.x *= u_resolution.x / u_resolution.y;
+
+                    // Mouse distortion
+                    vec2 mouse = u_mouse / u_resolution.xy;
+                    mouse.x *= u_resolution.x / u_resolution.y;
+                    
+                    float dist = distance(st, mouse);
+                    float interaction = smoothstep(0.4, 0.0, dist);
+
+                    // Noise configuration
+                    vec2 pos = st * 2.0;
+                    float n = snoise(pos + u_time * 0.1);
+                    n += snoise(pos * 2.0 - u_time * 0.15) * 0.5;
+                    
+                    // Add mouse influence
+                    n += interaction * 1.5;
+
+                    // Colors (Deep Gold & Dark Burgundy fluid mixing into pure black)
+                    vec3 color1 = vec3(0.02, 0.02, 0.02); // Dark bg
+                    vec3 color2 = vec3(0.83, 0.68, 0.21); // Nocturne Gold
+                    vec3 color3 = vec3(0.54, 0.22, 0.22); // Rust/Burgundy
+
+                    vec3 finalColor = mix(color1, color2, smoothstep(0.2, 0.8, n * 0.5 + 0.5));
+                    finalColor = mix(finalColor, color3, smoothstep(0.5, 1.0, n));
+                    
+                    // Darken significantly for background subtlety
+                    finalColor *= 0.15 + (interaction * 0.2); 
+
+                    gl_FragColor = vec4(finalColor, 1.0);
+                }
+            `;
+
+            const uniforms = {
+                u_time: { value: 0.0 },
+                u_resolution: { value: new THREE.Vector2(window.innerWidth, window.innerHeight) },
+                u_mouse: { value: new THREE.Vector2(window.innerWidth/2, window.innerHeight/2) }
+            };
+
+            const material = new THREE.ShaderMaterial({
+                vertexShader,
+                fragmentShader,
+                uniforms
+            });
+
+            const mesh = new THREE.Mesh(geometry, material);
+            scene.add(mesh);
+
+            // Track mouse for shader
+            let targetMouse = new THREE.Vector2(window.innerWidth/2, window.innerHeight/2);
+            window.addEventListener('mousemove', (e) => {
+                targetMouse.x = e.clientX;
+                targetMouse.y = window.innerHeight - e.clientY; // Invert Y for WebGL
+            });
+
+            window.addEventListener('resize', () => {
+                renderer.setSize(window.innerWidth, window.innerHeight);
+                uniforms.u_resolution.value.set(window.innerWidth, window.innerHeight);
+            });
+
+            const clock = new THREE.Clock();
+            const animate = () => {
+                uniforms.u_time.value = clock.getElapsedTime();
+                // Smooth mouse interpolation for liquid shader
+                uniforms.u_mouse.value.lerp(targetMouse, 0.05);
+                renderer.render(scene, camera);
+                requestAnimationFrame(animate);
+            };
+            animate();
+        };
+        initWebGL();
+
+        // --- GSAP Animations ---
+        window.onload = () => {
+            // Hero Setup: Split text for character animation
+            const title = document.querySelector('.title-reveal');
+            const text = title.textContent.trim();
+            title.innerHTML = text.split('').map(char => `<span class="char">${char === ' ' ? '&nbsp;' : char}</span>`).join('');
+
+            const tl = gsap.timeline();
+
+            // Initial Hero Reveal
+            tl.from('.subtitle-reveal', { y: 20, opacity: 0, duration: 1, ease: 'power3.out' })
+              .to('.char', { y: '0%', opacity: 1, duration: 1, stagger: 0.05, ease: 'power4.out' }, '-=0.5')
+              .from('.desc-reveal', { y: 20, opacity: 0, duration: 1, ease: 'power3.out' }, '-=0.5')
+              .from('.magnetic-btn', { scale: 0.8, opacity: 0, duration: 1, ease: 'back.out(1.5)' }, '-=0.5')
+              .from('.scroll-indicator', { opacity: 0, y: -20, duration: 1, ease: 'power2.out' }, '-=0.5');
+
+            // Hero Image Parallax
+            gsap.to('#hero-img', {
+                yPercent: 30,
+                ease: 'none',
+                scrollTrigger: {
+                    trigger: 'section',
+                    start: 'top top',
+                    end: 'bottom top',
+                    scrub: true
+                }
+            });
+
+            // 4-Column Clip Art Stagger Animation (WebGL Visualist Signature)
+            const cols = document.querySelectorAll('.clip-image-container');
+            const clipWrapper = document.querySelector('.clip-wrapper');
+            
+            // Set initial state
+            gsap.set(cols, { yPercent: 100 });
+            gsap.set('.clip-image', { scale: 1.5 });
+
+            const clipTl = gsap.timeline({
+                scrollTrigger: {
+                    trigger: '#concept',
+                    start: 'top top',
+                    end: '+=100%',
+                    scrub: 1,
+                    pin: true,
+                }
+            });
+
+            clipTl.to(cols, {
+                yPercent: 0,
+                stagger: 0.1,
+                duration: 2,
+                ease: 'power4.inOut'
+            })
+            .to('.clip-image', {
+                scale: 1,
+                stagger: 0.1,
+                duration: 2,
+                ease: 'power4.inOut'
+            }, '<')
+            .fromTo(clipWrapper.querySelector('h3'), { opacity: 0, y: 50 }, { opacity: 1, y: 0, duration: 1 }, '-=0.5')
+            .fromTo(clipWrapper.querySelector('p'), { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 1 }, '-=0.8');
+
+            // Core Values Text Reveal
+            gsap.utils.toArray('.value-item').forEach(item => {
+                gsap.from(item, {
+                    scrollTrigger: {
+                        trigger: item,
+                        start: 'top 80%',
+                    },
+                    y: 50,
+                    opacity: 0,
+                    duration: 1,
+                    ease: 'power3.out'
+                });
+            });
+
+            // Parallax Images in Core Values
+            gsap.to('.parallax-img-1', {
+                yPercent: -20,
+                ease: 'none',
+                scrollTrigger: {
+                    trigger: '.parallax-img-1',
+                    start: 'top bottom',
+                    end: 'bottom top',
+                    scrub: true
+                }
+            });
+
+            gsap.to('.parallax-img-2', {
+                yPercent: 20,
+                ease: 'none',
+                scrollTrigger: {
+                    trigger: '.parallax-img-2',
+                    start: 'top bottom',
+                    end: 'bottom top',
+                    scrub: true
+                }
+            });
+
+            // Marquee Animation
+            const marqueeContent = document.querySelector('.marquee-content');
+            // Clone content to ensure infinite scroll without gap
+            const clone = marqueeContent.cloneNode(true);
+            document.querySelector('.marquee-wrapper').appendChild(clone);
+            
+            gsap.to('.marquee-wrapper', {
+                xPercent: -50,
+                ease: 'none',
+                duration: 20,
+                repeat: -1
+            });
+        };
+    </script>
+</body>
+</html>
